@@ -78,7 +78,7 @@ function FitRouteBounds({ points }) {
 }
 
 function RouteMap({ routes, trucks = [], animationDuration }) {
-  const routePoints = routes.flatMap(route => route.points);
+  const routePoints = useMemo(() => routes.flatMap(route => route.points), [routes]);
   return <MapContainer key={routes.map(route => route.id).join("-")} center={routePoints[0]} zoom={7} scrollWheelZoom={false} className="route-map">
     <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
     <FitRouteBounds points={routePoints}/>
