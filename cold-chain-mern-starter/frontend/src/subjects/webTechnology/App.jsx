@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { divIcon } from "leaflet";
 import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { DEMO_ROUTES, findDemoRoute, getRoutePosition, selectTrucksWithDistinctRoutes } from "../dsa/routeGeometry.js";
+import { DEMO_ROUTES, findDemoRoute, findShortestDemoRoute, getRoutePosition, selectTrucksWithDistinctRoutes } from "../dsa/routeGeometry.js";
 import { getSimulationAlertType, SIMULATION_ALERT_SCHEDULE, SIMULATION_TRUCKS_PER_RUN } from "../dsa/simulationAlertSchedule.js";
 import { parseTelemetryFile } from "../dsa/telemetryImport.js";
 
@@ -345,13 +345,13 @@ function Workspace() {
       const simulationFleet = assignedFleetResult.data?.filter(item => selectedTruckIds.has(item.truckId)) || [];
       if (simulationFleet.length !== SIMULATION_TRUCKS_PER_RUN) throw new Error("Could not assign the selected route to all five demo trucks");
       const routedSimulationFleet = simulationFleet.map(truck => {
-        const route = findDemoRoute(truck.origin, truck.destination);
-        if (!route) throw new Error(`The selected truck has an unsupported route: ${truck.origin} → ${truck.destination}`);
-        return { ...truck, routeId: route.id };
+        const assignedRoute = findDemoRoute(truck.origin, truck.destination);
+        if (!assignedRoute) throw new Error(`The selected truck has an unsupported route: ${truck.origin} → ${truck.destination}`);
+        const route = findShortestDemoRoute(truck.origin, truck.destination);
+        if (!route) throw new Error(`No connected demo route exists for ${truck.origin} → ${truck.destination}`);
+        return { ...truck, routeId: route.id, route };
       });
-      const simulationRoutesForRun = routedSimulationFleet.map(truck =>
-        DEMO_ROUTES.find(route => route.id === truck.routeId)
-      );
+      const simulationRoutesForRun = routedSimulationFleet.map(truck => truck.route);
       if (new Set(simulationRoutesForRun.map(route => route.id)).size !== SIMULATION_TRUCKS_PER_RUN) {
         throw new Error("Each selected demo truck must have a different route");
       }
@@ -367,7 +367,7 @@ function Workspace() {
       setSimulationRoutes(simulationRoutesForRun);
       setSimulationRoute(simulationRoutesForRun[0]);
       setSimulationAlerts([]);
-      const initialTrucks = simulationFleet.map((truck, index) => {
+      const initialTrucks = routedSimulationFleet.map((truck, index) => {
         const progress = index * 0.015;
         const route = simulationRoutesForRun[index];
         return { ...truck, routeId: route.id, position: getRoutePosition(route.points, progress), progress };
@@ -624,7 +624,7 @@ function Workspace() {
           </section>
         </div>
         <section className="panel full-panel">
-          <div className="panel-heading"><div><h3>{simulationTrucks.length > 1 ? "Live truck routes" : "Live truck route"}</h3><p>{simulationTrucks.length ? `${simulationTrucks.length} trucks · ${new Set(simulationTrucks.map(truck => truck.routeId)).size} distinct routes · ${simulationRoutes.map(route => route.name).join(" | ")}` : `Random truck route preview · ${simulationRoute.name}`} · accelerated simulation, not live GPS</p></div><Pill kind={isSimulating ? "active" : "neutral"}>{isSimulating ? "In transit" : "Simulation idle"}</Pill></div>
+          <div className="panel-heading"><div><h3>{simulationTrucks.length > 1 ? "Live truck routes" : "Live truck route"}</h3><p>{simulationTrucks.length ? `${simulationTrucks.length} trucks · ${new Set(simulationTrucks.map(truck => truck.routeId)).size} distinct routes · ${simulationRoutes.map(route => route.name).join(" | ")}` : `Random truck route preview · ${simulationRoute.name}`} · Dijkstra over the local demo network · approximate simulation, not live GPS</p></div><Pill kind={isSimulating ? "active" : "neutral"}>{isSimulating ? "In transit" : "Simulation idle"}</Pill></div>
           {simulationAlerts.length > 0 && <div className="simulation-alert" role="status" aria-live="polite">
             <span className="simulation-alert-icon">!</span>
             <div className="simulation-alert-content">

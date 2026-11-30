@@ -6,10 +6,89 @@ export const DEMO_ROUTES = [
   { id: "blr-hyd", name: "Bengaluru → Hyderabad", color: "#287c91", points: [[12.9716, 77.5946], [14.6819, 77.6006], [15.8281, 78.0373], [16.7375, 77.9842], [17.385, 78.4867]] }
 ];
 
+function distanceBetween(start, end) {
+  const radians = value => value * Math.PI / 180;
+  const latitudeDelta = radians(end[0] - start[0]);
+  const longitudeDelta = radians(end[1] - start[1]);
+  const arc = Math.sin(latitudeDelta / 2) ** 2
+    + Math.cos(radians(start[0])) * Math.cos(radians(end[0])) * Math.sin(longitudeDelta / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(arc), Math.sqrt(1 - arc));
+}
+
+function routeDistance(points) {
+  return points.slice(1).reduce((total, point, index) =>
+    total + distanceBetween(points[index], point), 0
+  );
+}
+
+const routeGraph = new Map();
+for (const route of DEMO_ROUTES) {
+  const [origin, destination] = route.name.split(" → ");
+  const addEdge = (from, to, points) => {
+    if (!routeGraph.has(from)) routeGraph.set(from, []);
+    routeGraph.get(from).push({ destination: to, route, points, distance: routeDistance(points) });
+  };
+  addEdge(origin, destination, route.points);
+  addEdge(destination, origin, [...route.points].reverse());
+}
+
 export function findDemoRoute(origin, destination) {
   return DEMO_ROUTES.find(route =>
     route.name === `${String(origin).trim()} → ${String(destination).trim()}`
   ) ?? null;
+}
+
+export function findShortestDemoRoute(origin, destination) {
+  const start = String(origin).trim();
+  const end = String(destination).trim();
+  if (!routeGraph.has(start) || !routeGraph.has(end)) return null;
+  if (start === end) return null;
+
+  const distances = new Map([...routeGraph.keys()].map(city => [city, Infinity]));
+  const previous = new Map();
+  const unvisited = new Set(routeGraph.keys());
+  distances.set(start, 0);
+
+  while (unvisited.size) {
+    let current = null;
+    for (const city of unvisited) {
+      if (current === null || distances.get(city) < distances.get(current)) current = city;
+    }
+    if (current === null || distances.get(current) === Infinity) break;
+    if (current === end) break;
+    unvisited.delete(current);
+
+    for (const edge of routeGraph.get(current) || []) {
+      if (!unvisited.has(edge.destination)) continue;
+      const candidateDistance = distances.get(current) + edge.distance;
+      if (candidateDistance < distances.get(edge.destination)) {
+        distances.set(edge.destination, candidateDistance);
+        previous.set(edge.destination, { city: current, edge });
+      }
+    }
+  }
+
+  if (!previous.has(end)) return null;
+  const path = [];
+  for (let city = end; city !== start;) {
+    const step = previous.get(city);
+    if (!step) return null;
+    path.unshift(step.edge);
+    city = step.city;
+  }
+
+  const points = [];
+  for (const edge of path) {
+    points.push(...(points.length ? edge.points.slice(1) : edge.points));
+  }
+  const routeIds = path.map(edge => edge.route.id);
+  return {
+    id: routeIds.length === 1 ? routeIds[0] : routeIds.join("-"),
+    name: `${start} → ${end}`,
+    color: path[0].route.color,
+    points,
+    distanceKm: distances.get(end)
+  };
 }
 
 export function selectTrucksWithDistinctRoutes(fleet, random = Math.random) {
@@ -23,14 +102,7 @@ export function selectTrucksWithDistinctRoutes(fleet, random = Math.random) {
 export function getRoutePosition(points, progress) {
   const distances = [0];
   for (let index = 1; index < points.length; index += 1) {
-    const [startLat, startLon] = points[index - 1];
-    const [endLat, endLon] = points[index];
-    const radians = value => value * Math.PI / 180;
-    const latitudeDelta = radians(endLat - startLat);
-    const longitudeDelta = radians(endLon - startLon);
-    const arc = Math.sin(latitudeDelta / 2) ** 2
-      + Math.cos(radians(startLat)) * Math.cos(radians(endLat)) * Math.sin(longitudeDelta / 2) ** 2;
-    distances.push(distances[index - 1] + 6371 * 2 * Math.atan2(Math.sqrt(arc), Math.sqrt(1 - arc)));
+    distances.push(distances[index - 1] + distanceBetween(points[index - 1], points[index]));
   }
 
   const targetDistance = Math.max(0, Math.min(1, progress)) * distances[distances.length - 1];

@@ -6,7 +6,7 @@ MERN application for refrigerated fleet operations. It builds on the supplied pr
 
 1. **Fleet & shipment management** — truck registration, shipment creation, truck assignment, shipment status and delivery milestones.
 2. **Temperature / telemetry monitoring** — temperature, humidity, door, fuel, brake and GPS fields; per-shipment history, latest readings and authenticated server-sent live telemetry events.
-3. **Sensor and truck-travel simulation** — fleet managers can prepare 20 marked demo truck/shipment pairs from the Fleet directory before running a simulation. Demo shipments use five distinct routes; each run selects one truck from each route. It displays all five trucks and their separate routes on an OpenStreetMap map with a vertical lead-truck progress graph and posts GPS/sensor telemetry every two seconds. Each truck generates exactly four alerts: temperature breach, low fuel, brake problem, and simulated accident, routed to their respective response teams (20 alerts per run). Simulated records are marked `isSimulated: true`.
+3. **Sensor and truck-travel simulation** — fleet managers can prepare 20 marked demo truck/shipment pairs from the Fleet directory before running a simulation. Demo shipments use five distinct routes; each run selects one truck from each route and applies Dijkstra's algorithm to find the shortest connected path in the local demo-route graph. Distances use waypoint-to-waypoint Haversine estimates, so paths are approximate and are not live road directions. It displays all five trucks and their separate routes on an OpenStreetMap map with a vertical lead-truck progress graph and posts GPS/sensor telemetry every two seconds. Each truck generates exactly four alerts: temperature breach, low fuel, brake problem, and simulated accident, routed to their respective response teams (20 alerts per run). Simulated records are marked `isSimulated: true`.
 4. **Automatic incident detection** — configurable temperature range, sustained open-door, low-fuel and brake warning/failure detection. Every qualifying telemetry reading creates one incident per event type, including repeated alerts across readings for the same shipment.
 5. **Alerts** — dashboard alert records and optional Gmail notifications to the assigned team's contact email.
 6. **GPS visibility** — latitude/longitude saved with telemetry and links to open coordinates in Google Maps.
@@ -36,7 +36,7 @@ backend/src/subjects/
   webTechnology/   Express server, routes, controllers, middleware
 
 frontend/src/subjects/
-  dsa/             route geometry and CSV/XLSX parsing
+  dsa/             Dijkstra route selection, route geometry and CSV/XLSX parsing
   webTechnology/   React entry point, dashboard, and styles
 ```
 

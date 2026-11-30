@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEMO_ROUTES, findDemoRoute, getRoutePosition, selectTrucksWithDistinctRoutes } from "../src/subjects/dsa/routeGeometry.js";
+import { DEMO_ROUTES, findDemoRoute, findShortestDemoRoute, getRoutePosition, selectTrucksWithDistinctRoutes } from "../src/subjects/dsa/routeGeometry.js";
 
 test("route interpolation returns endpoints and clamps progress", () => {
   const points = [[0, 0], [0, 2]];
@@ -23,6 +23,16 @@ test("the simulated route is selected from the backend shipment endpoints", () =
   assert.equal(findDemoRoute(" Unknown ", "Route "), null);
   assert.equal(DEMO_ROUTES.length, 5);
   assert.equal(new Set(DEMO_ROUTES.map(route => route.id)).size, 5);
+});
+
+test("Dijkstra finds the connected shortest path through the local demo route graph", () => {
+  const route = findShortestDemoRoute("Chennai", "Mysuru");
+
+  assert.equal(route.name, "Chennai → Mysuru");
+  assert.equal(route.id, "chn-blr-blr-mys");
+  assert.equal(route.points[0][0], DEMO_ROUTES[1].points[0][0]);
+  assert.deepEqual(route.points.at(-1), DEMO_ROUTES[0].points.at(-1));
+  assert.equal(findShortestDemoRoute("Mumbai", "Vijayawada"), null);
 });
 
 test("five selected demo trucks each have a different route", () => {
